@@ -1980,7 +1980,8 @@ def TTNN_AvgPool2dOp : TTNN_Op<"avg_pool2d", [TTNN_MemoryConfigOpInterface]> {
                          OptionalAttr<TTNN_TensorMemoryLayoutAttr>:$applied_shard_scheme,
                          BoolAttr:$ceil_mode,
                          DefaultValuedAttr<BoolAttr, "true">:$reallocate_halo_output,
-                         DefaultValuedAttr<BoolAttr, "true">:$count_include_pad);
+                         DefaultValuedAttr<BoolAttr, "true">:$count_include_pad,
+                         OptionalAttr<BoolAttr>:$config_tensors_in_dram);
 
     let results = (outs AnyRankedTensor:$result);
 
@@ -2011,7 +2012,8 @@ def TTNN_MaxPool2dOp : TTNN_Op<"max_pool2d", [TTNN_MemoryConfigOpInterface]> {
                          OptionalAttr<TTNN_MemoryConfigAttr>:$memory_config,
                          OptionalAttr<TTNN_TensorMemoryLayoutAttr>:$applied_shard_scheme,
                          BoolAttr:$ceil_mode,
-                         DefaultValuedAttr<BoolAttr, "true">:$reallocate_halo_output);
+                         DefaultValuedAttr<BoolAttr, "true">:$reallocate_halo_output,
+                         OptionalAttr<BoolAttr>:$config_tensors_in_dram);
 
     let results = (outs AnyRankedTensor:$result);
 
@@ -2044,10 +2046,37 @@ def TTNN_MaxPool2dWithIndicesOp : TTNN_Op<"max_pool2d_with_indices", [TTNN_Memor
                          OptionalAttr<TTNN_MemoryConfigAttr>:$memory_config,
                          OptionalAttr<TTNN_TensorMemoryLayoutAttr>:$applied_shard_scheme,
                          BoolAttr:$ceil_mode,
-                         DefaultValuedAttr<BoolAttr, "true">:$reallocate_halo_output);
+                         DefaultValuedAttr<BoolAttr, "true">:$reallocate_halo_output,
+                         OptionalAttr<BoolAttr>:$config_tensors_in_dram);
 
     let results = (outs AnyRankedTensor:$result,
                         AnyRankedTensor:$result_indices);
+
+    let builders = [
+      OpBuilder<(ins "Type":$result, "Type":$result_indices, "Value":$input,
+                     "int32_t":$batch_size, "int32_t":$input_height,
+                     "int32_t":$input_width, "int32_t":$channels,
+                     "ArrayRef<int32_t>":$kernel_size, "ArrayRef<int32_t>":$stride,
+                     "ArrayRef<int32_t>":$padding, "ArrayRef<int32_t>":$dilation,
+                     "MemoryConfigAttr":$memory_config,
+                     "TensorMemoryLayoutAttr":$applied_shard_scheme,
+                     "bool":$ceil_mode, "bool":$reallocate_halo_output),
+      [{
+        build($_builder, $_state, result, result_indices, input,
+              $_builder.getSI32IntegerAttr(batch_size),
+              $_builder.getSI32IntegerAttr(input_height),
+              $_builder.getSI32IntegerAttr(input_width),
+              $_builder.getSI32IntegerAttr(channels),
+              $_builder.getDenseI32ArrayAttr(kernel_size),
+              $_builder.getDenseI32ArrayAttr(stride),
+              $_builder.getDenseI32ArrayAttr(padding),
+              $_builder.getDenseI32ArrayAttr(dilation),
+              memory_config, applied_shard_scheme,
+              $_builder.getBoolAttr(ceil_mode),
+              $_builder.getBoolAttr(reallocate_halo_output),
+              /*config_tensors_in_dram=*/nullptr);
+      }]>
+    ];
 
     let extraClassDeclaration = [{
       wa::TTNNOperandsWorkarounds getOperandsWorkarounds() {
